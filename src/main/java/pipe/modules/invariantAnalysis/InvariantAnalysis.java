@@ -479,48 +479,28 @@ public class InvariantAnalysis
             }
             else
             {
-                // row annihilations (condition 1.1.b.2)
-                // operate only on non-zero rows of C (row index h)
-                // find index of first non-zero row of C (int h)
-                int h = c.firstNonZeroRowIndex();
-                while((h = c.firstNonZeroRowIndex()) > -1)
-                {
-
-                    // the column index of the first non zero element of row h
+                // Eliminate each nonzero row using a freshly selected pivot.
+                // After a signed combination, do not apply nonnegative-only pruning.
+                int h;
+                while ((h = c.firstNonZeroRowIndex()) >= 0) {
                     int k = c.firstNonZeroElementIndex(h);
-
-                    // find first non-zero element at column k, chk
                     int chk = c.get(h, k);
-
-                    // find all the other indices of non-zero elements in that row chj[]
-                    int[] chj = new int[n - 1];
-                    chj = c.findRemainingNZIndices(h);
-
-                    while(!(isEmptySet(chj)))
-                    {
-                        // chj empty only when there is just one nonzero element in the
-                        // whole row, this should not happen as this case is eliminated
-                        // in the first step, so we would never arrive at this while()
-                        // with just one nonzero element
-
-                        // find all the corresponding elements in that row (coefficients jCoef[])
-                        int[] jCoef = c.findRemainingNZCoef(h);
-
-                        // adjust linear combination coefficients according to sign
-                        int[] alpha, beta; // adjusted coefficients for kth and remaining columns respectively
-                        alpha = alphaCoef(chk, jCoef);
-                        beta = betaCoef(chk, jCoef.length);
-
-                        // linearly combine kth column, coefficient alpha, to jth columns, coefficients beta
-                        c.linearlyCombine(k, alpha, chj, beta);
-                        B.linearlyCombine(k, alpha, chj, beta);
-
-                        // delete kth column
-                        c = c.eliminateCol(k);
-                        B = B.eliminateCol(k);
-
-                        chj = c.findRemainingNZIndices(h);
+                    int[] chj = new int[n];
+                    int[] jCoef = new int[n];
+                    int count = 0;
+                    for (int j = k + 1; j < n; j++) {
+                        if (c.get(h, j) != 0) {
+                            chj[count] = j;
+                            jCoef[count++] = c.get(h, j);
+                        }
                     }
+                    c.linearlyCombine(k, alphaCoef(chk, jCoef), chj,
+                            betaCoef(chk, jCoef.length));
+                    B.linearlyCombine(k, alphaCoef(chk, jCoef), chj,
+                            betaCoef(chk, jCoef.length));
+                    c = c.eliminateCol(k);
+                    B = B.eliminateCol(k);
+                    n--;
                 }
                 // show the result
                 // System.out.println("Pseudodiagonal positive basis of Ker C after phase 1:");
@@ -594,13 +574,13 @@ public class InvariantAnalysis
                     }
                 } // endfor (j,k) operations
 
-                // delete from B all cols with index in pMinus
-                for(int ww = 0; ww < pMinusLength; ww++)
-                {
-                    B = B.eliminateCol(pMinus[ww] - 1);
-                }
-
             } // endif
+
+            // Delete original negative columns, even if there were no positive ones.
+            for(int ww = pMinusLength - 1; ww >= 0; ww--)
+            {
+                B = B.eliminateCol(pMinus[ww] - 1);
+            }
         } // end while
         // System.out.println("\nAfter column transformations in phase 2 (non-minimal generating set) B:");
         // B.print(2, 0);
